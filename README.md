@@ -1,4 +1,4 @@
-# AUTO_PARSE: AI-Powered Structured Web Scraper
+# ScrapeBot: AI-Powered Structured Web Scraper
 
 Auto-Parse is a modern, developer-centric structured web scraper. It allows users to visually define a JSON schema, enter a target URL, and retrieve schema-validated JSON data in real time, all without managing brittle CSS selectors. It reduces DOM token noise by >80% using custom heuristic token compression, saving context window space and API cost.
 
