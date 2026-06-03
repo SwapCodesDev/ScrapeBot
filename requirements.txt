@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+playwright
+beautifulsoup4
+google-genai
+sqlalchemy
+pydantic
+python-dotenv
+markdownify
+httpx
