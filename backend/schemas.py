@@ -30,6 +30,7 @@ class JobResponse(BaseModel):
 
 class JobDetailResponse(JobResponse):
     logs: str
+    cleaned_markdown: Optional[str] = None
     extracted_data_json: Optional[Dict[str, Any]] = Field(None, serialization_alias="extracted_data")
 
     class Config:
@@ -40,3 +41,7 @@ class DashboardStats(BaseModel):
     success_rate: float
     average_latency_ms: float
     total_tokens_saved: int
+
+class JobUpdate(BaseModel):
+    url: str = Field(..., description="The updated target website URL")
+

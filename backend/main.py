@@ -88,6 +88,7 @@ async def background_scrape_and_extract(job_id: str):
         try:
             cleaned_dom = parser.clean_dom(html, log_func=lambda msg: log_and_commit(db, job, msg))
             job.cleaned_markdown_size = len(cleaned_dom)
+            job.cleaned_markdown = cleaned_dom
         except Exception as clean_err:
             job.status = "FAILED"
             job.error_message = f"DOM Cleaning failed: {str(clean_err)}"
@@ -233,6 +234,36 @@ def get_stats(db: Session = Depends(get_db)):
         average_latency_ms=round(average_latency, 2),
         total_tokens_saved=tokens_saved
     )
+
+@app.delete("/api/jobs/{job_id}")
+def delete_job(job_id: str, db: Session = Depends(get_db)):
+    """Deletes a specific job run and its associated extracted data."""
+    db.query(models.ExtractedData).filter(models.ExtractedData.job_id == job_id).delete()
+    job = db.query(models.Job).filter(models.Job.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    db.delete(job)
+    db.commit()
+    return {"message": "Job deleted successfully"}
+
+@app.delete("/api/jobs")
+def delete_all_jobs(db: Session = Depends(get_db)):
+    """Deletes all job runs and their associated extracted data from the history database."""
+    db.query(models.ExtractedData).delete()
+    db.query(models.Job).delete()
+    db.commit()
+    return {"message": "All jobs deleted successfully"}
+
+@app.patch("/api/jobs/{job_id}", response_model=schemas.JobResponse)
+def update_job_url(job_id: str, payload: schemas.JobUpdate, db: Session = Depends(get_db)):
+    """Updates a job's target URL in the database."""
+    job = db.query(models.Job).filter(models.Job.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    job.url = payload.url
+    db.commit()
+    db.refresh(job)
+    return job
 
 if __name__ == "__main__":
     import uvicorn

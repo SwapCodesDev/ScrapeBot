@@ -61,6 +61,13 @@ def clean_dom(html_content: str, log_func=None) -> str:
     lines = [line.strip() for line in markdown_content.splitlines()]
     compact_markdown = "\n".join([line for line in lines if line])
     
+    # Enforce a safety threshold to prevent LLM context bloat and rate-limit / TPM quota errors
+    MAX_CHARACTERS = 120000
+    if len(compact_markdown) > MAX_CHARACTERS:
+        if log_func:
+            log_func(f"Cleaned Markdown length ({len(compact_markdown)} chars) exceeds safe threshold. Truncating to {MAX_CHARACTERS} chars to prevent API limit crashes...")
+        compact_markdown = compact_markdown[:MAX_CHARACTERS] + "\n\n... [Content Truncated due to size constraints] ..."
+        
     return compact_markdown
 
 def build_dynamic_schema(fields: List[Dict[str, Any]]) -> Type[BaseModel]:
@@ -128,7 +135,9 @@ class GeminiExtractor:
             "--- END CONTENT ---\n\n"
             "Extract every single matching record from the page content. "
             "Only extract factual data directly present in the text. "
-            "If a field is missing, omit or set to null."
+            "If a field is missing, omit or set to null.\n\n"
+            "CRITICAL: Ensure all double quotes and control characters (like newlines) within string fields "
+            "are properly escaped as per the JSON specification to prevent parsing errors."
         )
         
         if log_func:
@@ -143,6 +152,7 @@ class GeminiExtractor:
                     response_mime_type="application/json",
                     response_schema=dynamic_model,
                     temperature=0.1,
+                    max_output_tokens=8192,
                 )
             )
             
@@ -150,8 +160,16 @@ class GeminiExtractor:
             if not extracted_text:
                 raise Exception("Received empty response from Gemini model.")
                 
-            # Parse response as standard JSON
-            parsed_json = json.loads(extracted_text)
+            extracted_text = extracted_text.strip()
+            # Strip markdown json code block fences if present
+            if extracted_text.startswith("```"):
+                lines = extracted_text.splitlines()
+                if len(lines) > 1 and lines[0].startswith("```"):
+                    extracted_text = "\n".join(lines[1:-1]) if lines[-1].startswith("```") else "\n".join(lines[1:])
+            extracted_text = extracted_text.strip()
+                
+            # Parse response as standard JSON (strict=False permits raw control characters/newlines inside strings)
+            parsed_json = json.loads(extracted_text, strict=False)
             
             if log_func:
                 log_func("Data successfully extracted and validated by Gemini engine.")

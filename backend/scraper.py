@@ -42,25 +42,17 @@ async def scrape_dynamic(url: str, log_func=None) -> str:
         page = await context.new_page()
         
         if log_func:
-            log_func("Navigating to target URL. Awaiting network idle state...")
+            log_func("Navigating to target URL and awaiting DOM load...")
         
         try:
-            # Try waiting for network-idle (all requests finished)
-            await page.goto(url, timeout=20000, wait_until="networkidle")
+            # Wait for DOM content loaded (much faster and more reliable than networkidle)
+            await page.goto(url, timeout=20000, wait_until="domcontentloaded")
             if log_func:
-                log_func("Page fully loaded (network idle reached).")
+                log_func("DOM content loaded. Waiting 2.0s for dynamic scripts/hydration to execute...")
+            await page.wait_for_timeout(2000)
         except Exception as e:
             if log_func:
-                log_func(f"Wait for 'networkidle' timed out or failed. Retrying with 'domcontentloaded' fallback...")
-            try:
-                # Fallback: just wait for DOM loaded + a static timeout for script executions
-                await page.goto(url, timeout=15000, wait_until="domcontentloaded")
-                await page.wait_for_timeout(3000)
-                if log_func:
-                    log_func("Page loaded using DOMContentLoaded fallback with extra 3s buffer.")
-            except Exception as e2:
-                await browser.close()
-                raise Exception(f"Playwright failed to fetch page: {str(e2)}")
+                log_func(f"Navigation timeout/error: {str(e)}. Extracting currently loaded DOM content...")
         
         html = await page.content()
         await browser.close()

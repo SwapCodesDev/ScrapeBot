@@ -17,13 +17,14 @@ class Job(Base):
     tokens_saved = Column(Integer, default=0)
     error_message = Column(Text, nullable=True)
     logs = Column(Text, default="")
+    cleaned_markdown = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     completed_at = Column(DateTime, nullable=True)
 
     extracted_data = relationship("ExtractedData", back_populates="job", cascade="all, delete-orphan")
 
     def add_log(self, message: str):
-        timestamp = datetime.utcnow().strftime("%H:%M:%S.%f")[:-3]
+        timestamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
         log_line = f"[{timestamp}] {message}\n"
         if self.logs is None:
             self.logs = log_line

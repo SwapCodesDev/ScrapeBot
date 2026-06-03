@@ -151,3 +151,6 @@ node_modules/
 backend/.env
 backend/data/*.db
 backend/data/*.db-journal
+
+# Temporary scratch folder
+scratch/
